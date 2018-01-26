@@ -335,7 +335,7 @@ OK，明确了Android平台对V1和V2签名的校验选择之后，我们来看�
 ## 多渠道包的强校验
 那么如何保证通过这些方案生成的渠道包，能够在所有Android平台上正确安装那？
 
-原来Google提供了一个同时支持V1和V2签名和校验的工具：[apksig](https://android.googlesource.com/platform/tools/apksig)。它包括一个`apksigner`命令行和一个`apksig`类库。其中前者就是Android SDK build-tools下面的命令行工具。而我们正是借助后面的apksig来进行渠道包强校验，它可以保证渠道包在apk Minsdk ~ 最高版本之间都校验通过。详细代码可参考[VerifyApk.java](https://github.com/Tencent/VasDolly/blob/master/plugin/src/main/java/com/leon/plugin/verifier/VerifyApk.java)
+原来Google提供了一个同时支持V1和V2签名和校验的工具：[apksig](https://android.googlesource.com/platform/tools/apksig)。它包括一个`apksigner`命令行和一个`apksig`类库。其中前者就是Android SDK build-tools下面的命令行工具。而我们正是借助后面的apksig来进行渠道包强校验，它可以保证渠道包在apk Minsdk ~ 最高版本之间都校验通过。
 
 ## 多渠道打包工具对比
 目前市面上的多渠道打包工具主要有[packer-ng-plugin](https://github.com/mcxiaoke/packer-ng-plugin)和美团的[Walle](https://github.com/Meituan-Dianping/walle)。下表是我们的[VasDolly](https://github.com/Tencent/VasDolly)和它们之间的简单对比。
