@@ -111,7 +111,7 @@ ApkTool是一个逆向分析工具，可以把APK解开，添加代码后，重�
 
 所以，**数字证书主要解决了公钥的安全发放问题**。
 因此，包含数字证书的整个签名和校验流程如下图所示：
-![数字签名和签名验证](http://7xs2qy.com1.z0.glb.clouddn.com/%E6%95%B0%E6%8D%AE%E5%8A%A0%E5%AF%86%E5%92%8C%E6%A0%A1%E9%AA%8C%E6%B5%81%E7%A8%8B.png)
+![数字签名和签名验证](images/sign.png)
 
 ## V1签名和多渠道打包方案
 ### V1签名机制
@@ -119,13 +119,13 @@ ApkTool是一个逆向分析工具，可以把APK解开，添加代码后，重�
 
 其中，`MANIFEST.MF`文件内容如下所示：
 
-![MANIFEST.MF](http://7xs2qy.com1.z0.glb.clouddn.com/MANIFEST.MF.png)
+![MANIFEST.MF](images/MANIFEST.MF.png)
 
 它记录了APK中所有原始文件的数据摘要的Base64编码,而数据摘要算法就是`SHA1`。
 
 `CERT.SF`文件内容如下所示：
 
-![CERT.SF](http://7xs2qy.com1.z0.glb.clouddn.com/CERT.SF.png)
+![CERT.SF](images/CERT.SF.png)
 
 `SHA1-Digest-Manifest-Main-Attributes`主属性记录了`MANIFEST.MF`文件所有主属性的数据摘要的Base64编码。`SHA1-Digest-Manifest`则记录了整个`MANIFEST.MF`文件的数据摘要的Base64编码。
 其余的普通属性则和`MANIFEST.MF`中的属性一一对应，分别记录了对应数据块的数据摘要的Base64编码。例如：`CERT.SF`文件中skin_drawable_btm_line.xml对应的SHA1-Digest，就是下面内容的数据摘要的Base64编码。
@@ -140,14 +140,14 @@ SHA1-Digest: JqJbk6/AsWZMcGVehCXb33Cdtrk=
 
 V1签名的详细流程可参考[SignApk.java](https://android.googlesource.com/platform/build/+/7e447ed/tools/signapk/SignApk.java)，整个签名流程如下图所示：
 
-![V1签名流程](http://7xs2qy.com1.z0.glb.clouddn.com/V1%E7%AD%BE%E5%90%8D%E6%B5%81%E7%A8%8B.png)
+![V1签名流程](images/sign_apk_v1.png)
 
 整个签名机制的最终产物就是MANIFEST.MF、CERT.SF、CERT.RSA三个文件。
 
 ### V1校验流程
 在安装APK时，Android系统会校验签名，检查APK是否被篡改。代码流程是：`PackageManagerService.java` -> `PackageParser.java`，`PackageParser`类负责V1签名的具体校验。整个校验流程如下图所示：
 
-![V1校验流程](http://7xs2qy.com1.z0.glb.clouddn.com/V1%E6%A0%A1%E9%AA%8C%E6%B5%81%E7%A8%8B.png)
+![V1校验流程](images/sign_apk_v1_check.png)
 
 若中间任何一步校验失败，APK就不能安装。
 
@@ -164,13 +164,13 @@ OK，了解了V1的签名和校验流程。我们来看下，V1签名是怎么�
 
 APK文件本质上是一个ZIP压缩包，而ZIP格式是固定的，主要由三部分构成，如下图所示：
 
-![APK文件结构](http://7xs2qy.com1.z0.glb.clouddn.com/APK%E6%96%87%E4%BB%B6%E7%BB%93%E6%9E%84.png)
+![APK文件结构](images/apk_struct.png)
 
 第一部分是内容块，所有的压缩文件都在这部分。每个压缩文件都有一个`local file header`，主要记录了文件名、压缩算法、压缩前后的文件大小、修改时间、CRC32值等。
 第二部分称为中央目录，包含了多个`central directory file header`（和第一部分的`local file header`一一对应），每个中央目录文件头主要记录了压缩算法、注释信息、对应`local file header`的偏移量等，方便快速定位数据。
 最后一部分是EOCD，主要记录了中央目录大小、偏移量和ZIP注释信息等，其详细结构如下图所示：
 
-![EOCD](http://7xs2qy.com1.z0.glb.clouddn.com/EOCD.png)
+![EOCD](images/EOCD.png)
 
 根据之前的V1签名和校验机制可知，V1签名只会检验第一部分的所有压缩文件，而不理会后两部分内容。因此，只要把渠道信息写入到后两块内容就可以通过V1校验，而EOCD的注释字段无疑是最好的选择。
 
@@ -187,7 +187,7 @@ APK文件本质上是一个ZIP压缩包，而ZIP格式是固定的，主要由�
 
 添加渠道信息后的EOCD数据块如下所示：
 
-![添加渠道信息后的EOCD](http://7xs2qy.com1.z0.glb.clouddn.com/%E6%B7%BB%E5%8A%A0%E6%B8%A0%E9%81%93%E4%BF%A1%E6%81%AF%E5%90%8E%E7%9A%84EOCD.png)
+![添加渠道信息后的EOCD](images/eocd_channel.png)
 
 这里添加魔数的好处是方便从后向前读取数据，定位渠道信息。
 因此，读取渠道信息包括以下几步：
@@ -198,13 +198,13 @@ APK文件本质上是一个ZIP压缩包，而ZIP格式是固定的，主要由�
 
 通过16进制编辑器，可以查看到添加渠道信息后的APK（小端模式），如下所示：
 
-![添加渠道后的APK-V1](http://7xs2qy.com1.z0.glb.clouddn.com/%E6%B7%BB%E5%8A%A0%E6%B8%A0%E9%81%93%E5%90%8E%E7%9A%84APK-V1-new.png)
+![添加渠道后的APK-V1](images/APK-V1-new.png)
 
 `6C 74 6C 6F 76 75 7A 68`是魔数，`04 00`表示渠道信息长度为4，`6C 65 6F 6E`就是渠道信息`leon`了。`0E 00`就是APK注释长度了，正好是14。
 
 虽说整个方案很清晰，但是在`找到EOCD数据块`这步遇到一个问题。如果APK本身没有注释，那最后22字节就是EOCD。但是若APK本身已经包含了注释字段，那怎么确定EOCD的起始位置那？这里借鉴了系统V2签名确定EOCD位置的方案。整个计算流程如下图所示：
 
-![确定EOCD的位置](http://7xs2qy.com1.z0.glb.clouddn.com/%E7%A1%AE%E5%AE%9AEOCD%E7%9A%84%E4%BD%8D%E7%BD%AE.png)
+![确定EOCD的位置](images/eocd_data.png)
 
 整个方案介绍完了，该方案的最大优点就是：不需要解压缩APK，不需要重新签名，只需要复制APK，在注释字段添加渠道信息。每个渠道包仅需几秒的耗时，非常适合渠道较多的APK。
 
@@ -233,20 +233,20 @@ APK文件本质上是一个ZIP压缩包，而ZIP格式是固定的，主要由�
 ### V2签名机制
 不同于V1，V2签名会生成一个签名块，插入到APK中。因此，V2签名后的APK结构如下图所示：
 
-![V2签名后的APK](http://7xs2qy.com1.z0.glb.clouddn.com/V2%E7%AD%BE%E5%90%8D%E5%90%8E%E7%9A%84APK.png)
+![V2签名后的APK](images/apk_v2.png)
 
 APK签名块位于中央目录之前，文件数据之后。***V2签名同时修改了EOCD中的中央目录的偏移量，使签名后的APK还符合ZIP结构***。
 
 APK签名块的具体结构如下图所示：
 
-![APK签名块](http://7xs2qy.com1.z0.glb.clouddn.com/APK%E7%AD%BE%E5%90%8D%E5%9D%97.png)
+![APK签名块](image/apk_sign_block.png)
 
 首先是8字节的签名块大小，此大小不包含该字段本身的8字节；其次就是ID-Value序列，就是一个4字节的ID和对应的数据；然后又是一个8字节的签名块大小，与开始的8字节是相等的；最后是16字节的签名块魔数。
 其中，***ID为`0x7109871a`对应的Value就是V2签名块数据***。
 
 V2签名块的生成可参考[ApkSignerV2](https://android.googlesource.com/platform/build/+/dd910c5/tools/signapk/src/com/android/signapk/ApkSignerV2.java)，整体结构和流程如下图所示：
 
-![V2签名块生成流程](http://7xs2qy.com1.z0.glb.clouddn.com/V2%E7%AD%BE%E5%90%8D%E5%9D%97%E7%94%9F%E6%88%90%E6%B5%81%E7%A8%8B.png)
+![V2签名块生成流程](images/apk_sign_v2.png)
 
 
 首先，根据多个签名算法，计算出整个APK的数据摘要，组成左上角的**APK数据摘要集**；
@@ -257,11 +257,11 @@ V2签名块的生成可参考[ApkSignerV2](https://android.googlesource.com/plat
 
 上述流程比较繁琐。简而言之，单个keystore签名块主要由三部分组成，分别是上图中第二列的三个数据块：`类似MF文件`、`类似SF文件`和`开发者公钥`，其结构如下图所示：
 
-![v2签名块结构](http://7xs2qy.com1.z0.glb.clouddn.com/v2%E7%AD%BE%E5%90%8D%E5%9D%97%E7%BB%93%E6%9E%84.png)
+![v2签名块结构](images/apk_sign_struct_v2.png)
 
 除此之外，Google也优化了计算数据摘要的算法，使得可以并行计算，如下图所示：
 
-![V2数据摘要算法](http://7xs2qy.com1.z0.glb.clouddn.com/V2%E6%95%B0%E6%8D%AE%E6%91%98%E8%A6%81%E7%AE%97%E6%B3%95.png)
+![V2数据摘要算法](images/apk_sign_hash.png)
 
 数据摘要的计算包括以下几步：
 
@@ -274,10 +274,10 @@ V2签名块的生成可参考[ApkSignerV2](https://android.googlesource.com/plat
 ### V2校验流程
 Android Gradle Plugin2.2之上默认会同时开启V1和V2签名，同时包含V1和V2签名的`CERT.SF`文件会有一个特殊的主属性，如下图所示：
 
-![X-Android-APK-Signed](http://7xs2qy.com1.z0.glb.clouddn.com/X-Android-APK-Signed.png)
+![X-Android-APK-Signed](images/X-Android-APK-Signed.png)
 该属性会强制APK走V2校验流程（7.0之上），以充分利用V2签名的优势（速度快和更完善的校验机制）。
 因此，同时包含V1和V2签名的APK的校验流程如下所示：
-![校验选择](http://7xs2qy.com1.z0.glb.clouddn.com/%E6%A0%A1%E9%AA%8C%E9%80%89%E6%8B%A9.png)
+![校验选择](images/apk_sign_new.png)
 
 简而言之：优先校验V2，没有或者不认识V2，则校验V1。
 
@@ -288,7 +288,7 @@ Android Gradle Plugin2.2之上默认会同时开启V1和V2签名，同时包含V
 
 OK，明确了Android平台对V1和V2签名的校验选择之后，我们来看下V2签名的具体校验流程（`PackageManagerService.java` -> `PackageParser.java` -> `ApkSignatureSchemeV2Verifier.java`），如下图所示：
 
-![v2校验流程](http://7xs2qy.com1.z0.glb.clouddn.com/v2%E6%A0%A1%E9%AA%8C%E6%B5%81%E7%A8%8B.png)
+![v2校验流程](images/apk_v2_new.png)
 
 其中，最强签名算法是根据该算法使用的数据摘要算法来对比产生的，比如：SHA512 > SHA256。
 校验成功的定义是至少找到一个keystore对应的签名块，并且所有签名块都按照上述流程校验成功。
@@ -327,7 +327,7 @@ OK，明确了Android平台对V1和V2签名的校验选择之后，我们来看�
 
 通过16进制编辑器，可以查看到添加渠道信息后的APK（小端模式），如下所示： 
 
-![添加渠道后的APK-V2](http://7xs2qy.com1.z0.glb.clouddn.com/%E6%B7%BB%E5%8A%A0%E6%B8%A0%E9%81%93%E5%90%8E%E7%9A%84APK-V2.png)
+![添加渠道后的APK-V2](images/apk_channel_v2.png)
 `6C 65 6F 6E`就是我们的渠道信息`leon`。向前4个字节：`FF 55 11 88`就是我们添加的ID，再向前8个字节：`08 00 00 00 00 00 00 00`就是我们的ID-Value的长度，正好是8。
 
 整个方案介绍完了，该方案的最大优点就是：支持7.0之上新增的V2签名，同时兼有V1方案的所有优点。
